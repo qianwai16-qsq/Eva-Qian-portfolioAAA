@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RE：FORM - 3D 沉浸式数字陶艺</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #121218; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; touch-action: none; }
+        canvas { display: block; cursor: crosshair; }
+        
+        .panel {
+            position: absolute; top: 15px; right: 15px; width: 310px;
+            background: rgba(25, 25, 35, 0.75); backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px); border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 16px; padding: 20px; color: white; box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+            z-index: 10; max-height: 95vh; overflow-y: auto; transition: opacity 0.4s, transform 0.4s;
+        }
+        .panel::-webkit-scrollbar { width: 6px; }
+        .panel::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 3px; }
+
+        h2 { margin: 0 0 15px 0; font-size: 18px; font-weight: 600; text-align: center; color: #f0decc; letter-spacing: 1px; }
+        .subtitle { font-size: 12px; color: #888; text-align: center; margin-top: -10px; margin-bottom: 15px; text-transform: uppercase; letter-spacing: 2px; }
+        
+        .control-group { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .control-group:last-child { border-bottom: none; }
+        .control-group label { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13px; color: #ccc; }
+        
+        input[type="range"] { width: 100%; -webkit-appearance: none; background: transparent; }
+        input[type="range"]::-webkit-slider-runnable-track { width: 100%; height: 6px; cursor: pointer; background: rgba(255,255,255,0.2); border-radius: 3px; }
+        input[type="range"]::-webkit-slider-thumb { height: 16px; width: 16px; border-radius: 50%; background: #f0decc; cursor: pointer; -webkit-appearance: none; margin-top: -5px; box-shadow: 0 0 10px rgba(0,0,0,0.5); }
+        input[type="color"] { width: 100%; height: 35px; border: none; border-radius: 8px; background: none; cursor: pointer; outline: none; }
+        input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+        input[type="color"]::-webkit-color-swatch { border: none; border-radius: 8px; }
+
+        .btn-full { width: 100%; padding: 10px; background: rgba(240, 222, 204, 0.2); border: 1px solid rgba(240, 222, 204, 0.4); color: #f0decc; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; transition: 0.3s; margin-bottom: 8px; }
+        .btn-full:hover { background: rgba(240, 222, 204, 0.4); transform: translateY(-1px); }
+        
+        .btn-primary { background: #4CAF50; border-color: #81C784; color: white; margin-top: 10px; box-shadow: 0 4px 15px rgba(76, 175, 80, 0.4); }
+        .btn-primary:hover { background: #45a049; }
+        
+        .btn-fire { background: #e64a19; border-color: #ff5722; color: white; margin-top: 10px; box-shadow: 0 4px 15px rgba(230, 74, 25, 0.4); }
+        .btn-fire:hover { background: #d84315; }
+
+        .color-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+        .color-btn { height: 35px; border: 2px solid rgba(255,255,255,0.2); border-radius: 6px; cursor: pointer; transition: all 0.2s; }
+        .color-btn:hover { border-color: white; transform: scale(1.05); }
+
+        .mode-grid { display: flex; gap: 6px; }
+        .mode-btn { flex: 1; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; padding: 8px 0; color: white; font-size: 13px; cursor: pointer; transition: 0.2s; font-weight: bold; }
+        .mode-btn.active { background: #2196F3; border-color: #64B5F6; color: #fff; box-shadow: 0 0 10px rgba(33, 150, 243, 0.4); }
+
+        .video-container { position: relative; width: 100%; border-radius: 8px; overflow: hidden; border: 1px solid rgba(255,255,255,0.2); margin-top: 10px; background: #000; }
+        .input_video { width: 100%; display: block; transform: scaleX(-1); }
+        .video-overlay { position: absolute; top: 6px; left: 6px; background: rgba(0,0,0,0.6); color: #4CAF50; font-size: 11px; padding: 3px 8px; border-radius: 4px; border: 1px solid #4CAF50; }
+
+        #bottom-bar { position: absolute; bottom: 20px; left: 20px; z-index: 10; pointer-events: none; }
+        #status { background: rgba(0,0,0,0.6); padding: 10px 20px; border-radius: 30px; color: #ff9800; font-size: 14px; font-weight: bold; border: 1px solid rgba(255, 152, 0, 0.3); backdrop-filter: blur(10px); transition: 0.2s; }
+        
+        #act2-panel, #act3-panel, #act4-panel { display: none; opacity: 0; transform: translateX(20px); }
+
+        /* 动态空间绘画准星 */
+        .hand-cursor {
+            position: absolute; border-radius: 50%; pointer-events: none; z-index: 1000; display: none;
+            transition: opacity 0.15s ease-out, width 0.1s, height 0.1s, margin 0.1s; 
+            backdrop-filter: blur(2px);
+        }
+        #cursor-left { border: 2px solid #2196F3; } 
+        #cursor-right { border: 2px solid #9C27B0; } 
+    </style>
+</head>
+<body>
+
+    <!-- 动态绘画准星 -->
+    <div id="cursor-left" class="hand-cursor"></div>
+    <div id="cursor-right" class="hand-cursor"></div>
+
+    <!-- ================= 第一幕面板 (形态拉胚) ================= -->
+    <div id="act1-panel" class="panel">
+        <h2>🏺 RE：FORM</h2>
+        <div class="subtitle">ACT I : 形态拉胚</div>
+        
+        <div class="control-group">
+            <label><span>捏挖力度 (速度)</span> <span id="force-val">1.0x</span></label>
+            <input type="range" id="force-slider" min="0.1" max="2.5" step="0.1" value="1.0">
+        </div>
+
+        <div class="control-group">
+            <label>手势识别模式 (防误触)</label>
+            <div class="mode-grid" id="mode-buttons">
+                <button class="mode-btn active" style="background: #4CAF50; border-color: #81C784;" onclick="setMode('auto', this)">🤖 自动</button>
+                <button class="mode-btn" onclick="setMode('hug', this)">👐 拥抱</button>
+                <button class="mode-btn" onclick="setMode('dig', this)">🕳️ 挖孔</button>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>陶土整体高度控制</label>
+            <div style="display: flex; gap: 8px;">
+                <button class="btn-full" style="margin-bottom:0;" onclick="changeHeight(0.25)">🔼 向上拉长</button>
+                <button class="btn-full" style="margin-bottom:0;" onclick="changeHeight(-0.25)">🔽 向下压扁</button>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label><span>拉胚机转速</span> <span id="speed-val">正常</span></label>
+            <input type="range" id="speed-slider" min="0" max="8" step="0.5" value="3.0">
+        </div>
+
+        <div class="control-group">
+            <label>基础釉色 (Glazes)</label>
+            <div class="color-grid">
+                <button class="color-btn" style="background: #9b6a4e;" onclick="applyGlaze('#9b6a4e')"></button>
+                <button class="color-btn" style="background: #839f82;" onclick="applyGlaze('#839f82')"></button>
+                <button class="color-btn" style="background: #e6e4df;" onclick="applyGlaze('#e6e4df')"></button>
+                <button class="color-btn" style="background: #2a2a2a;" onclick="applyGlaze('#2a2a2a')"></button>
+                <button class="color-btn" style="background: #274472;" onclick="applyGlaze('#274472')"></button>
+                <button class="color-btn" style="background: #80282b;" onclick="applyGlaze('#80282b')"></button>
+            </div>
+        </div>
+
+        <div class="video-container">
+            <video class="input_video" autoplay playsinline></video>
+            <div class="video-overlay" id="cam-status">等待摄像头授权...</div>
+        </div>
+
+        <button class="btn-full btn-primary" onclick="switchToAct2()">🎨 完成塑形，进入上色 ➡️</button>
+        <button class="btn-full" style="margin-top: 5px; background: rgba(255,0,0,0.15); border-color: rgba(255,0,0,0.3);" onclick="resetClay()">🔄 重置泥土</button>
+    </div>
+
+    <!-- ================= 第二幕面板 (彩绘上色) ================= -->
+    <div id="act2-panel" class="panel">
+        <h2>🎨 RE：FORM</h2>
+        <div class="subtitle">ACT II : 彩绘上色</div>
+        
+        <div class="control-group">
+            <label>鼠标工具覆盖 (Mouse Tools)</label>
+            <div class="mode-grid" id="tool-buttons">
+                <button class="mode-btn active" onclick="setTool('brush', this)">🖌️ 画笔</button>
+                <button class="mode-btn" onclick="setTool('smudge', this)">🌫️ 涂抹</button>
+                <button class="mode-btn" onclick="setTool('eraser', this)">🧽 橡皮</button>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>颜料颜色 (Pigment)</label>
+            <input type="color" id="paint-color" value="#1e88e5">
+        </div>
+
+        <div class="control-group">
+            <label><span>鼠标笔刷大小 (Size)</span> <span id="brush-size-val">15</span></label>
+            <input type="range" id="brush-size" min="2" max="60" step="1" value="15">
+        </div>
+        
+        <p style="font-size: 11px; color: #aaa; line-height: 1.6; margin-bottom: 15px; background: rgba(0,0,0,0.3); padding: 10px; border-radius: 8px;">
+            💡 <b>空间动态绘画引擎：</b><br>
+            • <b>握拳悬停</b>：画笔透明并停止上色<br>
+            • <b>指尖捏合</b>：笔刷变小，适合精细勾线<br>
+            • <b>五指张开</b>：笔刷变大，适合大面积铺色<br>
+            <i>(左手画笔上色，右手渐变涂抹)</i>
+        </p>
+
+        <button class="btn-full" onclick="clearPaint()">🗑️ 清空画板 (恢复底釉)</button>
+        <button class="btn-full btn-fire" onclick="switchToAct3()">🔥 入窑烧制 ➡️</button>
+        <button class="btn-full" style="background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.2); margin-top: 10px;" onclick="switchToAct1()">⬅️ 返回塑形</button>
+    </div>
+
+    <!-- ================= 第三幕面板 (窑烧定型) ================= -->
+    <div id="act3-panel" class="panel">
+        <h2>🔥 RE：FORM</h2>
+        <div class="subtitle">ACT III : 窑烧定型</div>
+        
+        <p style="font-size: 13px; color: #ccc; line-height: 1.6; text-align: justify; margin-bottom: 20px;">
+            每一件陶瓷的诞生，都需历经烈火的淬炼。高温会让釉料融化、重组，最终形成光滑坚硬的瓷面。请静待时间赋予它的蜕变。
+        </p>
+
+        <div id="act3-actions" style="display: none; margin-top: 20px;">
+            <button class="btn-full btn-primary" onclick="exportGLTF()">⬇️ 导出 3D 模型 (.gltf)</button>
+            <button class="btn-full btn-fire" onclick="switchToAct4()" style="background: #9C27B0; border-color: #E1BEE7; margin-top: 10px;">🌀 进入拼贴疗愈空间 ➡️</button>
+            <button class="btn-full" style="background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.2); margin-top: 10px;" onclick="restartAll()">🔄 再做一件</button>
+        </div>
+    </div>
+    
+    <!-- ================= 第四幕面板 (艺术疗愈与破坏) ================= -->
+    <div id="act4-panel" class="panel">
+        <h2>🔨 RE：FORM</h2>
+        <div class="subtitle">ACT IV : 释放与重塑</div>
+        
+        <div class="control-group">
+            <label>疗愈工具 (Tools)</label>
+            <div class="mode-grid">
+                <button class="mode-btn active" id="tool-hammer">🔨 榔头</button>
+                <button class="mode-btn" id="tool-mallet">🏏 木棒</button>
+                <button class="mode-btn" id="tool-drill">🪛 钻头</button>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label><span>环境氛围光 (Lighting)</span></label>
+            <input type="range" id="light-slider" min="-1" max="1" step="0.1" value="0">
+            <div style="display:flex; justify-content: space-between; font-size: 10px; color: #888; margin-top: 5px;">
+                <span>冷调 (Cold)</span>
+                <span>正常 (Normal)</span>
+                <span>暖光 (Warm)</span>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>虚拟手部模型 (Hand Model)</label>
+            <div class="mode-grid">
+                <button class="mode-btn active" id="hand-female">👩 女士手</button>
+                <button class="mode-btn" id="hand-male">👨 男士手</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 护目镜第一人称 UI 遮罩 -->
+    <div id="goggles-overlay" style="display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; background: radial-gradient(circle, rgba(0,0,0,0) 40%, rgba(0,20,40,0.6) 100%); box-shadow: inset 0 0 100px rgba(0,0,0,0.8);">
+        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); border: 2px solid rgba(255,255,255,0.1); width: 80%; height: 70%; border-radius: 120px;"></div>
+    </div>
+
+    <!-- ================= 底部状态栏 ================= -->
+    <div id="bottom-bar">
+        <div id="status">⏳ 正在加载 AI 引擎...</div>
+    </div>
+
+    <!-- 引入资源 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://unpkg.com/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+    <script>
+        // ==========================================
+        // 1. 全局状态与 Three.js 场景初始化
+        // ==========================================
+        let currentAct = 1; 
+        let firingState = 0; 
+
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x121218, 0.03);
+
+        const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(0, 9, 20);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
+        renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true; controls.dampingFactor = 0.05;
+        controls.autoRotate = true; controls.autoRotateSpeed = 3.0;
+        controls.target.set(0, 3.5, 0); 
+        controls.maxPolarAngle = Math.PI / 2 + 0.1; 
+        controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.5); scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffeedd, 0.8); dirLight.position.set(5, 10, 5); dirLight.castShadow = true; scene.add(dirLight);
+        const rimLight = new THREE.DirectionalLight(0x90b0ff, 0.6); rimLight.position.set(-5, 5, -5); scene.add(rimLight);
+
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 5, 0.5, 64), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.4, roughness: 0.6 }));
+        base.position.y = -0.25; base.receiveShadow = true; scene.add(base);
+
+        // ==========================================
+        // 2. 陶土系统
+        // ==========================================
+        const radius = 2.2, height = 6.5, heightSegments = 45; 
+        const geometry = new THREE.CylinderGeometry(radius, radius, height, 64, heightSegments, true);
+        const posAttr = geometry.attributes.position;
+        const origPos = new Float32Array(posAttr.count * 3);
+        for(let i=0; i < posAttr.count; i++) { origPos[i*3] = posAttr.getX(i); origPos[i*3+1] = posAttr.getY(i); origPos[i*3+2] = posAttr.getZ(i); }
+
+        const clayMaterial = new THREE.MeshStandardMaterial({ color: 0x9b6a4e, roughness: 0.85, metalness: 0.05, side: THREE.DoubleSide });
+        const clayMesh = new THREE.Mesh(geometry, clayMaterial);
+        clayMesh.castShadow = true; base.add(clayMesh); 
+
+        let radiusModifiers = new Array(heightSegments + 1).fill(0);
+        let centerOffsets = Array.from({length: heightSegments + 1}, () => ({x: 0, z: 0}));
+        let targetScaleY = 1.0, currentScaleY = 1.0, baseGlazeHex = '#9b6a4e';
+
+        window.resetClay = function() {
+            for (let i = 0; i <= heightSegments; i++) {
+                const wave = Math.sin(i * (Math.random()*0.4 + 0.2)) * 0.3;
+                radiusModifiers[i] = wave + (Math.random() - 0.5) * 0.4;
+                centerOffsets[i] = { x: 0, z: 0 };
+            }
+            targetScaleY = 1.0; currentScaleY = 1.0;
+            clayMaterial.map = null; clayMaterial.color.set(baseGlazeHex);
+            clayMaterial.roughness = 0.85; clayMaterial.metalness = 0.05; clayMaterial.emissiveIntensity = 0;
+            if (currentAct !== 1) switchToAct1(); 
+        };
+        resetClay(); 
+        window.changeHeight = function(delta) { targetScaleY = Math.max(0.4, Math.min(targetScaleY + delta, 2.5)); };
+        window.applyGlaze = function(colorHex) { baseGlazeHex = colorHex; if (currentAct === 1) clayMaterial.color.set(colorHex); };
+
+        // ==========================================
+        // 3. 第二幕：3D 彩绘系统
+        // ==========================================
+        const paintCanvas = document.createElement('canvas'); paintCanvas.width = 1024; paintCanvas.height = 1024;
+        const pctx = paintCanvas.getContext('2d');
+        const paintTexture = new THREE.CanvasTexture(paintCanvas); paintTexture.wrapS = THREE.RepeatWrapping; paintTexture.wrapT = THREE.RepeatWrapping;
+
+        let activeTool = 'brush', uiBrushSize = 15, paintColor = '#1e88e5';
+        let mouseIsDrawing = false, lastUVMouse = null, lastUVLeft = null, lastUVRight = null;
+        const raycaster = new THREE.Raycaster(); const tempMouse = new THREE.Vector2();
+
+        document.getElementById('brush-size').addEventListener('input', (e) => { uiBrushSize = parseInt(e.target.value); document.getElementById('brush-size-val').innerText = uiBrushSize; });
+        document.getElementById('paint-color').addEventListener('input', (e) => { paintColor = e.target.value; });
+
+        window.setTool = function(tool, btn) {
+            activeTool = tool;
+            document.querySelectorAll('#tool-buttons .mode-btn').forEach(b => { b.classList.remove('active'); b.style.background = 'rgba(255,255,255,0.1)'; b.style.borderColor = 'rgba(255,255,255,0.2)'; });
+            btn.classList.add('active'); btn.style.background = '#2196F3'; btn.style.borderColor = '#64B5F6';
+        };
+
+        window.clearPaint = function() { pctx.fillStyle = baseGlazeHex; pctx.fillRect(0, 0, paintCanvas.width, paintCanvas.height); paintTexture.needsUpdate = true; };
+
+        // 统一的 3D 绘制核心函数 (支持动态大小 override)
+        function drawOnModel(uv, tool, source, dynamicSize) {
+            const x = uv.x * paintCanvas.width, y = (1 - uv.y) * paintCanvas.height;
+            let lastUV = source === 'left' ? lastUVLeft : (source === 'right' ? lastUVRight : lastUVMouse);
+            let finalSize = dynamicSize || uiBrushSize; // 如果没有传入手势动态大小，就用UI的大小
+
+            pctx.beginPath();
+            if(lastUV && Math.abs(lastUV.x - uv.x) < 0.3) {
+                pctx.moveTo(lastUV.x * paintCanvas.width, (1 - lastUV.y) * paintCanvas.height); pctx.lineTo(x, y);
+            } else { pctx.moveTo(x, y); pctx.lineTo(x, y); }
+
+            pctx.lineCap = 'round'; pctx.lineJoin = 'round'; pctx.shadowBlur = 0; pctx.globalAlpha = 1.0;
+
+            if(tool === 'brush') { pctx.strokeStyle = paintColor; pctx.lineWidth = finalSize; } 
+            else if (tool === 'eraser') { pctx.strokeStyle = baseGlazeHex; pctx.lineWidth = finalSize * 1.5; } 
+            else if (tool === 'smudge') {
+                pctx.strokeStyle = paintColor; pctx.lineWidth = finalSize * 1.2; pctx.shadowColor = paintColor; pctx.shadowBlur = finalSize; pctx.globalAlpha = 0.08; 
+            }
+            pctx.stroke(); paintTexture.needsUpdate = true; 
+            
+            if (source === 'left') lastUVLeft = uv; else if (source === 'right') lastUVRight = uv; else lastUVMouse = uv;
+        }
+
+        // 鼠标绘画事件
+        renderer.domElement.addEventListener('pointerdown', (e) => {
+            if (currentAct !== 2 || e.button !== 0) return;
+            tempMouse.x = (e.clientX / window.innerWidth) * 2 - 1; tempMouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(tempMouse, camera); const intersects = raycaster.intersectObject(clayMesh);
+            if (intersects.length > 0) { mouseIsDrawing = true; lastUVMouse = null; drawOnModel(intersects[0].uv, activeTool, 'mouse'); }
+        });
+        renderer.domElement.addEventListener('pointermove', (e) => {
+            if (!mouseIsDrawing || currentAct !== 2) return;
+            tempMouse.x = (e.clientX / window.innerWidth) * 2 - 1; tempMouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(tempMouse, camera); const intersects = raycaster.intersectObject(clayMesh);
+            if (intersects.length > 0) { drawOnModel(intersects[0].uv, activeTool, 'mouse'); } else { lastUVMouse = null; }
+        });
+        window.addEventListener('pointerup', (e) => { if (currentAct !== 2 || e.button !== 0) return; mouseIsDrawing = false; lastUVMouse = null; });
+
+        // ==========================================
+        // 4. 幕布与状态管理
+        // ==========================================
+        function switchPanel(hideId, showId) {
+            const p1 = document.getElementById(hideId), p2 = document.getElementById(showId);
+            if (p1) {
+                p1.style.opacity = 0; p1.style.transform = 'translateX(20px)';
+                setTimeout(() => { p1.style.display = 'none'; }, 300);
+            }
+            if (p2) {
+                setTimeout(() => { p2.style.display = 'block'; setTimeout(() => { p2.style.opacity = 1; p2.style.transform = 'translateX(0)'; }, 50); }, 300);
+            }
+        }
+
+        window.switchToAct1 = function() {
+            currentAct = 1; document.getElementById('act2-panel').style.display === 'block' ? switchPanel('act2-panel', 'act1-panel') : switchPanel('act3-panel', 'act1-panel');
+            controls.autoRotate = document.getElementById('speed-slider').value > 0; 
+            document.getElementById('status').innerHTML = "👐 塑形模式：引擎就绪"; document.getElementById('status').style.borderColor = "#ff9800"; document.getElementById('status').style.color = "#ff9800";
+            document.getElementById('cursor-left').style.display = 'none'; document.getElementById('cursor-right').style.display = 'none';
+        };
+
+        window.switchToAct2 = function() {
+            currentAct = 2; switchPanel('act1-panel', 'act2-panel'); controls.autoRotate = false; 
+            document.getElementById('status').innerHTML = "🎨 空间上色：张合手指调整笔刷，握拳悬停"; document.getElementById('status').style.borderColor = "#2196F3"; document.getElementById('status').style.color = "#2196F3";
+            if (clayMaterial.map !== paintTexture) { clearPaint(); clayMaterial.color.set(0xffffff); clayMaterial.map = paintTexture; clayMaterial.needsUpdate = true; }
+            document.getElementById('cursor-left').style.display = 'flex'; document.getElementById('cursor-right').style.display = 'flex';
+        };
+
+        window.switchToAct3 = function() {
+            currentAct = 3; switchPanel('act2-panel', 'act3-panel'); controls.autoRotate = true; controls.autoRotateSpeed = 6.0; 
+            document.getElementById('status').innerHTML = "🔥 窑烧中：温度正在持续升高..."; document.getElementById('status').style.borderColor = "#e64a19"; document.getElementById('status').style.color = "#ff5722";
+            clayMaterial.emissive = new THREE.Color(0xff4400); clayMaterial.emissiveIntensity = 0; firingState = 1; document.getElementById('act3-actions').style.display = 'none';
+            document.getElementById('cursor-left').style.display = 'none'; document.getElementById('cursor-right').style.display = 'none';
+        };
+
+        window.restartAll = function() { scene.fog.color.setHex(0x121218); dirLight.color.setHex(0xffeedd); ambientLight.intensity = 0.5; resetClay(); };
+        window.exportGLTF = function() { const exporter = new THREE.GLTFExporter(); exporter.parse(clayMesh, function (gltf) { const output = JSON.stringify(gltf, null, 2); const blob = new Blob([output], { type: 'text/plain' }); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.style.display = 'none'; link.href = url; link.download = 'reform_pottery.gltf'; document.body.appendChild(link); link.click(); document.body.removeChild(link); URL.revokeObjectURL(url); }, { binary: false }); };
+
+        // ==========================================
+        // 5. 第四幕：艺术疗愈与破坏系统
+        // ==========================================
+        let isGogglesOn = false;
+        let punchCount = 0;
+        let isFistAnchored = false;
+        let lastFistZ = 0;
+        let isShattered = false;
+        let fragments = [];
+
+        window.switchToAct4 = function() {
+            currentAct = 4; 
+            switchPanel('act3-panel', 'act4-panel');
+            
+            document.getElementById('status').innerHTML = "🌀 疗愈空间：左手张开戴上护目镜，握拳向前敲击释放情绪"; 
+            document.getElementById('status').style.borderColor = "#9C27B0"; 
+            document.getElementById('status').style.color = "#E1BEE7";
+
+            // 更改场景基础设置模拟“拼贴房间”
+            scene.fog.color.setHex(0x2a2a35);
+            scene.fog.density = 0.05;
+            base.visible = false; // 隐藏拉胚机，模拟放在破损桌子上
+            clayMesh.position.y = 0;
+
+            // 切换为第一人称交互视角
+            controls.autoRotate = false;
+            controls.enablePan = false;
+            // 鼠标左键环视，右键拖动(Three.js OrbitControls原生设置映射)
+            controls.mouseButtons = {
+                LEFT: THREE.MOUSE.ROTATE,
+                MIDDLE: THREE.MOUSE.DOLLY,
+                RIGHT: THREE.MOUSE.PAN
+            };
+        };
+
+        // 氛围灯光调节
+        document.getElementById('light-slider').addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            // val: -1 (冷蓝) 到 1 (暖黄)
+            const cold = new THREE.Color(0x88ccff);
+            const normal = new THREE.Color(0xffeedd);
+            const warm = new THREE.Color(0xffaa55);
+            
+            if (val < 0) {
+                dirLight.color.lerpColors(normal, cold, -val);
+            } else {
+                dirLight.color.lerpColors(normal, warm, val);
+            }
+        });
+
+        // 陶瓷碎裂逻辑 (面拆解算法)
+        function shatterCeramic() {
+            if (isShattered) return;
+            isShattered = true;
+            document.getElementById('status').innerHTML = "💥 破损与重塑：每一次碎裂都是新的开始";
+
+            const mat = clayMaterial.clone();
+            mat.side = THREE.DoubleSide;
+
+            // 遍历几何体的顶点，将其转化为独立的三角形碎片
+            const posAttr = clayMesh.geometry.attributes.position;
+            for (let i = 0; i < posAttr.count; i += 3) {
+                if (Math.random() > 0.3) continue; // 随机保留一些大块
+
+                const fragGeo = new THREE.BufferGeometry();
+                const vertices = new Float32Array(9);
+                for(let j=0; j<3; j++) {
+                    vertices[j*3] = posAttr.getX(i+j);
+                    vertices[j*3+1] = posAttr.getY(i+j);
+                    vertices[j*3+2] = posAttr.getZ(i+j);
+                }
+                fragGeo.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+                fragGeo.computeVertexNormals();
+
+                const fragMesh = new THREE.Mesh(fragGeo, mat);
+                fragMesh.position.copy(clayMesh.position);
+                fragMesh.scale.copy(clayMesh.scale);
+                
+                // 赋予碎片随机爆炸速度
+                fragMesh.userData.velocity = new THREE.Vector3(
+                    (Math.random() - 0.5) * 0.5,
+                    (Math.random() - 0.2) * 0.5,
+                    (Math.random() - 0.5) * 0.5
+                );
+                fragMesh.userData.rotationSpeed = new THREE.Vector3(
+                    Math.random() * 0.2, Math.random() * 0.2, Math.random() * 0.2
+                );
+
+                scene.add(fragMesh);
+                fragments.push(fragMesh);
+            }
+            clayMesh.visible = false; // 隐藏完整模型
+        }
+
+        // ==========================================
+        // 6. AI 手势与隔空绘画混合引擎
+        // ==========================================
+        let deformForceMultiplier = 1.0, forcedMode = 'auto', smoothness = 0.3;
+        const cursorLeft = document.getElementById('cursor-left'), cursorRight = document.getElementById('cursor-right');
+        
+        document.getElementById('force-slider').addEventListener('input', (e) => { deformForceMultiplier = parseFloat(e.target.value); document.getElementById('force-val').innerText = deformForceMultiplier.toFixed(1) + "x"; });
+        document.getElementById('speed-slider').addEventListener('input', (e) => { const speed = parseFloat(e.target.value); controls.autoRotateSpeed = speed; if(currentAct === 1) controls.autoRotate = speed > 0; document.getElementById('speed-val').innerText = speed === 0 ? "静止" : speed > 5 ? "快速" : "正常"; });
+        window.setMode = function(mode, btn) { forcedMode = mode; document.querySelectorAll('#act1-panel .mode-btn').forEach(b => { b.classList.remove('active'); b.style.background = 'rgba(255,255,255,0.1)'; b.style.borderColor = 'rgba(255,255,255,0.2)'; }); btn.classList.add('active'); btn.style.background = '#4CAF50'; btn.style.borderColor = '#81C784'; };
+
+        function checkFingersJoined(landmarks) { return (Math.hypot(landmarks[8].x - landmarks[12].x, landmarks[8].y - landmarks[12].y) + Math.hypot(landmarks[12].x - landmarks[16].x, landmarks[12].y - landmarks[16].y)) < 0.15; }
+        function checkPointingDown(landmarks) { return landmarks[12].y > landmarks[0].y + 0.05; }
+
+        const videoElement = document.getElementsByClassName('input_video')[0];
+        const camStatusEl = document.getElementById('cam-status');
+        const hands = new Hands({locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`});
+        hands.setOptions({ maxNumHands: 2, modelComplexity: 1, minDetectionConfidence: 0.6 });
+
+        let lastToggleTime = 0;
+        function handleAct4Gestures(results) {
+            if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) return;
+
+            const now = Date.now();
+            for(let h = 0; h < results.multiHandLandmarks.length; h++) {
+                const landmarks = results.multiHandLandmarks[h];
+                const isLeftHand = results.multiHandedness[h].label === 'Right'; // 镜像
+
+                const wrist = landmarks[0];
+                const indexTip = landmarks[8];
+                const pinkyTip = landmarks[20];
+                const thumbTip = landmarks[4];
+                
+                // 1. 检测左手完全张开 (护目镜切换)
+                const isHandOpen = Math.hypot(pinkyTip.x - thumbTip.x, pinkyTip.y - thumbTip.y) > 0.18;
+                if (isLeftHand && isHandOpen && now - lastToggleTime > 1500) {
+                    isGogglesOn = !isGogglesOn;
+                    document.getElementById('goggles-overlay').style.display = isGogglesOn ? 'block' : 'none';
+                    lastToggleTime = now;
+                    document.getElementById('status').innerHTML = isGogglesOn ? "🥽 护目镜已佩戴，准备工作" : "🌀 护目镜已摘下";
+                }
+
+                // 2. 拳头敲击检测 (右手或左手)
+                const isFist = Math.hypot(indexTip.x - wrist.x, indexTip.y - wrist.y) < 0.25;
+                if (isFist) {
+                    if (!isFistAnchored) {
+                        isFistAnchored = true;
+                        lastFistZ = landmarks[0].z; // 记录锚点Z轴深度
+                    } else {
+                        // 检测拳头向前突刺 (Z轴变小代表靠近摄像头)
+                        const punchDelta = lastFistZ - landmarks[0].z;
+                        if (punchDelta > 0.08) { 
+                            punchCount++;
+                            lastFistZ = landmarks[0].z; // 重置锚点
+                            
+                            // 使陶瓷产生受击震动效果
+                            clayMesh.position.x += (Math.random() - 0.5) * 0.5;
+                            
+                            if (punchCount >= 4 && !isShattered) {
+                                shatterCeramic();
+                            }
+                        }
+                    }
+                } else {
+                    isFistAnchored = false;
+                }
+            }
+        }
+
+        hands.onResults((results) => {
+            if (currentAct === 4) {
+                handleAct4Gestures(results);
+                return;
+            }
+            if (currentAct === 3) return; 
+
+            if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) { 
+                camStatusEl.innerText = "等待入镜"; camStatusEl.style.color = "#ff9800"; 
+                if (currentAct === 2) { cursorLeft.style.opacity = 0; cursorRight.style.opacity = 0; }
+                return; 
+            }
+            camStatusEl.innerText = `检测到 ${results.multiHandLandmarks.length} 只手`; camStatusEl.style.color = "#4CAF50";
+
+            // ======= 第一幕：塑形逻辑 =======
+            if (currentAct === 1) {
+                let mode = "normal";
+                if (forcedMode !== 'auto') { mode = forcedMode; } 
+                else if (results.multiHandLandmarks.length === 2) {
+                    if (checkFingersJoined(results.multiHandLandmarks[0]) && checkFingersJoined(results.multiHandLandmarks[1])) {
+                        if (checkPointingDown(results.multiHandLandmarks[0]) && checkPointingDown(results.multiHandLandmarks[1])) mode = "dig"; else mode = "hug";
+                    }
+                }
+
+                if (mode === "dig" || mode === "hug") {
+                    let avgY = 0, distX = 0;
+                    if (results.multiHandLandmarks.length === 2) {
+                        avgY = 1.0 - ((results.multiHandLandmarks[0][9].y + results.multiHandLandmarks[1][9].y) / 2);
+                        distX = Math.abs(results.multiHandLandmarks[0][9].x - results.multiHandLandmarks[1][9].x);
+                    } else {
+                        avgY = 1.0 - results.multiHandLandmarks[0][9].y; distX = Math.abs(results.multiHandLandmarks[0][9].x - 0.5) * 2.0; 
+                    }
+                    const targetSegmentIndex = Math.floor(avgY * heightSegments); const spread = 6; 
+                    if (mode === "dig") {
+                        for(let i = 0; i <= heightSegments; i++) {
+                            const dist = Math.abs(i - targetSegmentIndex);
+                            if(dist < spread) { radiusModifiers[i] += 0.25 * Math.exp(-(dist*dist)/(2*spread)) * deformForceMultiplier; radiusModifiers[i] = Math.max(-1.9, Math.min(radiusModifiers[i], 4.8)); }
+                        }
+                    } else if (mode === "hug") {
+                        const targetRadius = Math.max(0.2, distX * 12.0); const targetMod = targetRadius - radius;
+                        for(let i = 0; i <= heightSegments; i++) {
+                            const dist = Math.abs(i - targetSegmentIndex);
+                            if(dist < spread + 2) { radiusModifiers[i] += (targetMod - radiusModifiers[i]) * Math.exp(-(dist*dist)/(2*(spread+2))) * 0.15 * deformForceMultiplier; radiusModifiers[i] = Math.max(-1.9, Math.min(radiusModifiers[i], 4.8)); }
+                        }
+                    }
+                } else {
+                    for(let h = 0; h < results.multiHandLandmarks.length; h++) {
+                        const landmarks = results.multiHandLandmarks[h];
+                        const pinchDistance = Math.hypot(landmarks[8].x - landmarks[4].x, landmarks[8].y - landmarks[4].y);
+                        const targetSegmentIndex = Math.floor((1.0 - landmarks[9].y) * heightSegments);
+                        let deformForce = 0, isMoveMode = false;
+                        if (pinchDistance < 0.05) { deformForce = 0; isMoveMode = true; } else if (pinchDistance < 0.10) deformForce = (pinchDistance - 0.10) * 2.0; else if (pinchDistance > 0.13) deformForce = (pinchDistance - 0.13) * 1.0; 
+                        const palmTargetX = (0.5 - landmarks[9].x) * 6.0; const spread = 4; 
+                        for(let i = 0; i <= heightSegments; i++) {
+                            const dist = Math.abs(i - targetSegmentIndex);
+                            if(dist < spread) {
+                                const falloff = Math.exp(-(dist * dist) / (1.5 * spread));
+                                if (!isMoveMode && deformForce !== 0) { radiusModifiers[i] += deformForce * falloff * 0.12 * deformForceMultiplier; radiusModifiers[i] = Math.max(-1.9, Math.min(radiusModifiers[i], 4.8)); }
+                                if(!isMoveMode && i > 3) { centerOffsets[i].x += (palmTargetX - centerOffsets[i].x) * falloff * 0.04 * deformForceMultiplier; }
+                            }
+                        }
+                    }
+                }
+            } 
+            
+            // ======= 第二幕：隔空彩绘动态笔刷逻辑 =======
+            else if (currentAct === 2) {
+                let leftHandDetected = false, rightHandDetected = false;
+
+                for(let h = 0; h < results.multiHandLandmarks.length; h++) {
+                    const landmarks = results.multiHandLandmarks[h];
+                    const label = results.multiHandedness[h].label; 
+                    const isLeftHand = label === 'Right'; // 镜像后物理左手识别为 Right
+                    
+                    if (isLeftHand) leftHandDetected = true; else rightHandDetected = true;
+
+                    const wrist = landmarks[0];
+                    const thumbTip = landmarks[4];
+                    const indexTip = landmarks[8];
+                    const pinkyTip = landmarks[20];
+
+                    const isFist = Math.hypot(indexTip.x - wrist.x, indexTip.y - wrist.y) < 0.25;
+                    const spreadDist = Math.hypot(pinkyTip.x - thumbTip.x, pinkyTip.y - thumbTip.y);
+                    
+                    let dynamicSize = Math.max(5, Math.min(120, (spreadDist - 0.05) * 400));
+
+                    const screenX = (1 - indexTip.x) * window.innerWidth;
+                    const screenY = indexTip.y * window.innerHeight;
+                    const cursor = isLeftHand ? cursorLeft : cursorRight;
+                    
+                    cursor.style.opacity = isFist ? 0.2 : 1; 
+                    cursor.style.left = `${screenX}px`;
+                    cursor.style.top = `${screenY}px`;
+                    cursor.style.width = `${dynamicSize}px`;
+                    cursor.style.height = `${dynamicSize}px`;
+                    cursor.style.marginLeft = `-${dynamicSize/2}px`;
+                    cursor.style.marginTop = `-${dynamicSize/2}px`;
+                    cursor.style.background = isFist ? 'transparent' : (isLeftHand ? 'rgba(33,150,243,0.3)' : 'rgba(156,39,176,0.3)');
+
+                    const ndcX = -(indexTip.x * 2 - 1); const ndcY = -(indexTip.y * 2 - 1);
+                    raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
+                    const intersects = raycaster.intersectObject(clayMesh);
+
+                    if (!isFist && intersects.length > 0) {
+                        const toolToUse = isLeftHand ? 'brush' : 'smudge';
+                        drawOnModel(intersects[0].uv, toolToUse, isLeftHand ? 'left' : 'right', dynamicSize);
+                    } else {
+                        if (isLeftHand) lastUVLeft = null;
+                        if (!isLeftHand) lastUVRight = null;
+                    }
+                }
+                
+                if (!leftHandDetected) { cursorLeft.style.opacity = 0; lastUVLeft = null; }
+                if (!rightHandDetected) { cursorRight.style.opacity = 0; lastUVRight = null; }
+            }
+        });
+
+        const cameraUtils = new Camera(videoElement, { onFrame: async () => await hands.send({image: videoElement}), width: 320, height: 240 });
+        cameraUtils.start().then(() => { document.getElementById('status').innerHTML = "👐 塑形模式：引擎就绪"; camStatusEl.innerText = "视觉已连接"; });
+
+        // ==========================================
+        // 7. 渲染循环引擎与窑烧/碎裂状态机
+        // ==========================================
+        const targetFogColor = new THREE.Color();
+        const targetDirLightColor = new THREE.Color();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+
+            // 碎裂动画模拟
+            if (currentAct === 4 && isShattered) {
+                fragments.forEach(frag => {
+                    frag.position.add(frag.userData.velocity);
+                    frag.rotation.x += frag.userData.rotationSpeed.x;
+                    frag.rotation.y += frag.userData.rotationSpeed.y;
+                    // 简单的重力模拟与地板碰撞
+                    frag.userData.velocity.y -= 0.01; 
+                    if (frag.position.y < -0.25) {
+                        frag.position.y = -0.25;
+                        frag.userData.velocity.y *= -0.3; // 弹跳衰减
+                        frag.userData.velocity.x *= 0.8;
+                        frag.userData.velocity.z *= 0.8;
+                    }
+                });
+            }
+
+            currentScaleY += (targetScaleY - currentScaleY) * 0.1;
+            clayMesh.scale.y = currentScaleY; clayMesh.position.y = (height * currentScaleY) / 2; 
+
+            if(currentAct !== 2 && currentAct !== 4) {
+                let newMods = [...radiusModifiers]; let newOffsets = [...centerOffsets];
+                const smoothFactor = 0.03; 
+                for(let i = 1; i < heightSegments; i++) {
+                    const avgRadius = (radiusModifiers[i-1] + radiusModifiers[i] + radiusModifiers[i+1]) / 3;
+                    newMods[i] = radiusModifiers[i] * (1 - smoothFactor) + avgRadius * smoothFactor;
+                    const avgX = (centerOffsets[i-1].x + centerOffsets[i].x + centerOffsets[i+1].x) / 3;
+                    newOffsets[i].x = centerOffsets[i].x * (1 - smoothFactor) + avgX * smoothFactor;
+                }
+                radiusModifiers = newMods; centerOffsets = newOffsets;
+            }
+
+            const positions = geometry.attributes.position;
+            for(let i = 0; i < positions.count; i++) {
+                const origX = origPos[i*3]; const origY = origPos[i*3+1]; const origZ = origPos[i*3+2];
+                const normalizedY = (origY + height/2) / height;
+                const safeIndex = Math.max(0, Math.min(Math.floor(normalizedY * heightSegments), heightSegments));
+
+                const mod = radiusModifiers[safeIndex]; const offsetX = centerOffsets[safeIndex].x;
+                const baseR = Math.sqrt(origX*origX + origZ*origZ); const angle = Math.atan2(origZ, origX);
+                const noise = currentAct === 1 ? (Math.sin(origY * 18 + angle * 10) * 0.06) * (1 - smoothness) : 0;
+                const newR = Math.max(0.1, baseR + mod + noise);
+
+                positions.setX(i, offsetX + Math.cos(angle) * newR); positions.setZ(i, Math.sin(angle) * newR); 
+            }
+            positions.needsUpdate = true; geometry.computeVertexNormals();
+
+            if (currentAct === 3) {
+                if (firingState === 1) { 
+                    clayMaterial.emissiveIntensity += (1.2 - clayMaterial.emissiveIntensity) * 0.01;
+                    targetFogColor.setHex(0x3a0a00); scene.fog.color.lerp(targetFogColor, 0.02); 
+                    targetDirLightColor.setHex(0xffaa00); dirLight.color.lerp(targetDirLightColor, 0.02); 
+                    ambientLight.intensity = 0.2; 
+                    if (clayMaterial.emissiveIntensity > 1.0) {
+                        firingState = 2; document.getElementById('status').innerHTML = "❄️ 冷却中：即将出窑..."; document.getElementById('status').style.borderColor = "#03a9f4"; document.getElementById('status').style.color = "#03a9f4";
+                    }
+                } else if (firingState === 2) {
+                    clayMaterial.emissiveIntensity += (0.0 - clayMaterial.emissiveIntensity) * 0.008; 
+                    clayMaterial.roughness += (0.1 - clayMaterial.roughness) * 0.015; 
+                    clayMaterial.metalness += (0.15 - clayMaterial.metalness) * 0.015; 
+                    
+                    targetFogColor.setHex(0x1a1a24); scene.fog.color.lerp(targetFogColor, 0.02); 
+                    targetDirLightColor.setHex(0xffffff); dirLight.color.lerp(targetDirLightColor, 0.02); 
+
+                    if (clayMaterial.emissiveIntensity < 0.05) {
+                        firingState = 3; clayMaterial.emissiveIntensity = 0; ambientLight.intensity = 0.6; controls.autoRotateSpeed = 2.0; 
+                        document.getElementById('status').innerHTML = "✨ 烧制完成！您的专属数字陶艺已诞生"; document.getElementById('status').style.borderColor = "#4CAF50"; document.getElementById('status').style.color = "#4CAF50";
+                        document.getElementById('act3-actions').style.display = 'block'; 
+                    }
+                }
+            }
+            renderer.render(scene, camera);
+        }
+        animate();
+        window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+    </script>
+</body>
+</html>

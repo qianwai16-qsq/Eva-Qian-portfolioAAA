@@ -396,7 +396,7 @@ const groups = [
         "titleEn": "Mengya Smart Guide",
         "subEn": "Project Film",
         "descriptionEn": "A short film introducing the Mengya Smart Guide project and its dental triage solution.",
-        "prototypeUrl": "https://qianwai16-qsq.github.io/Eva-Qian-portfolio/",
+        "prototypeUrl": "prototypes/mengya/",
         "prototypeNote": "，了解萌牙智导如何帮助家长和儿童完成候诊流程。",
         "prototypeNoteEn": " to explore the Mengya Smart Guide experience.",
         "cover": "media/mengya-cover.png"
@@ -433,7 +433,7 @@ const groups = [
         "titleEn": "Reform",
         "subEn": "Visual Interaction Design",
         "descriptionEn": "Design boards and a demo video introduce the interaction concept.",
-        "prototypeUrl": "https://qianwai16-qsq.github.io/Eva-Qian-portfolio/",
+        "prototypeUrl": "prototypes/reform/",
         "prototypeNote": "，了解 Reform 的交互设计。",
         "prototypeNoteEn": " to explore the interaction design behind Reform.",
         "cover": "media/reform-cover.png"
